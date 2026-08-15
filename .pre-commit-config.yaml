@@ -1,0 +1,19 @@
+repos:
+  # Style rules live in each package's pyproject.toml ([tool.ruff]); the
+  # standard itself is documented in docs/style/python.md.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.6
+    hooks:
+      - id: ruff-format
+      - id: ruff
+        args: [--fix]
+
+  # Enforce file size limit on source files
+  - repo: local
+    hooks:
+      - id: file-size-limit
+        name: Python file size limit (400 lines)
+        language: script
+        entry: scripts/check-file-size.sh
+        files: \.py$
+        exclude: /tests/

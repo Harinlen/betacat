@@ -1,0 +1,20 @@
+# Test-workspace
+agent-workspace
+
+# Agent caches
+.opencode
+
+# Python related caches
+.ruff_cache/
+.pytest_cache/
+__pycache__
+*.pyc
+.venv/
+*.egg-info/
+.coverage
+
+# alvm-worker 的本地运行时配置（见 packages/alvm/worker.env.example）
+worker.env
+
+# JetBrains IDE settings, local to one machine
+.idea/

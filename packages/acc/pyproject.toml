@@ -1,0 +1,65 @@
+[project]
+name = "acc"
+version = "0.1.0"
+description = "Agent Compiler Collection"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+dependencies = []
+
+[project.scripts]
+acc = "acc.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6",
+    "ruff>=0.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["acc"]
+
+# Style rules are documented in docs/style/python.md; that document is the
+# single source of truth. Listed explicitly here rather than inherited.
+[tool.ruff]
+line-length = 80
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle: spacing, statements per line
+    "W",    # pycodestyle warnings: trailing whitespace
+    "F",    # pyflakes: undefined or unused names
+    "I",    # isort: import grouping and order
+    "N",    # pep8-naming: module / class / function / constant names
+    "D",    # pydocstyle: docstring presence and structure
+    "UP",   # pyupgrade: modern syntax for the target version
+    "B",    # bugbear: mutable defaults, and other silent traps
+    "TID",  # flake8-tidy-imports: bans relative imports
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff's own rules
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Google: "never use relative imports; always use full package names".
+ban-relative-imports = "all"
+
+[tool.coverage.run]
+source = ["acc"]
+
+[tool.coverage.report]
+# The console-script guard runs only under `python -m`, never under pytest.
+exclude_lines = ['if __name__ == "__main__":']
+show_missing = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "strict"
