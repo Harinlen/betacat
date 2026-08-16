@@ -7,7 +7,7 @@ license = "Apache-2.0"
 dependencies = []
 
 [project.scripts]
-acc = "acc.__main__:main"
+acc = "acc.main:main"
 
 [dependency-groups]
 dev = [

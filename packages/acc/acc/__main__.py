@@ -1,19 +1,8 @@
-"""Command-line entry point for acc."""
+"""Lets `python -m acc` reach the same entry point as the `acc` script."""
 
-import asyncio
+import sys
 
-from acc import pipeline
-
-
-def main() -> None:
-    """Runs the compilation pipeline to completion.
-
-    Stays synchronous because this is what `console_scripts` calls; the event
-    loop starts and ends here, so the pipeline never has to know whether one
-    was already running.
-    """
-    asyncio.run(pipeline.main())
-
+from acc.main import main
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
