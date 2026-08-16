@@ -1,6 +1,6 @@
 """What a compilation is made of: one task, and the steps that act on it.
 
-A step is a stage of the compilation — implementing, reviewing, fixing. Steps
+A step is a stage of the compilation — implementing, reviewing, revising. Steps
 are interchangeable: which ones run, and in what order, is the pipeline's
 decision, so a step is defined by what it accepts, not by where it sits.
 
