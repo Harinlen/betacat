@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the checks declared in .pre-commit-config.yaml against the staged
+# files: ruff format, ruff check --fix, and the file-size limit.
+#
+# This script is tracked in the repository so that every clone runs the same
+# gate. It only takes effect after the one-time setup described in README.md:
+#
+#     git config core.hooksPath scripts/git-hooks
+#
+# uvx fetches pre-commit on first use; uv is the toolchain this repository
+# already requires.
+exec uvx pre-commit run

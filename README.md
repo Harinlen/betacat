@@ -9,3 +9,11 @@ BetaCat 是一个面向事务的自动化代码编写系统。它的目标不是
 BetaCat 默认使用 Python 实现，目标兼容 Python 3.11 及以上版本。
 
 这一选择优先服务于项目的核心目标：让自动化 Agent 编程舰队拥有简洁统一的运行环境、成熟的工程生态，以及足够现代的语言能力来支撑异步任务、类型标注、测试验证、命令行工具和服务端扩展。
+
+## 新 clone 的一次性设置
+
+```
+git config core.hooksPath scripts/git-hooks
+```
+
+这一条把仓库自带的 git 钩子接上。此后每次 `git commit` 会自动运行 `.pre-commit-config.yaml` 里声明的检查（ruff format、ruff check、单文件 400 行上限）；钩子脚本本身在 `scripts/git-hooks/` 里随仓库分发，工具由 `uvx` 按需获取，除 [uv](https://docs.astral.sh/uv/) 外无需预装任何东西。不做这一步，提交不会被检查。

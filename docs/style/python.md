@@ -20,7 +20,7 @@ Run `pylint` over your code using this [pylintrc](https://google.github.io/style
 > | `ruff check` | import grouping and order, naming, docstring structure, common errors |
 > | `scripts/check-file-size.sh` | the 400-line-per-file limit |
 >
-> All three run from `.pre-commit-config.yaml`. By hand:
+> All three run from `.pre-commit-config.yaml`, through the tracked hook in `scripts/git-hooks/` — enabled per clone with the one-time `git config core.hooksPath scripts/git-hooks` (see README.md); an unconfigured clone checks nothing. By hand:
 >
 > ```
 > uv run --group dev ruff format .
