@@ -28,6 +28,22 @@ class SpecificationMissingError(NoInputError):
         self.specification = specification
 
 
+class WorkspaceMissingError(NoInputError):
+    """The repository to compile is not a directory acc can work in."""
+
+    def __init__(self, workspace: pathlib.Path) -> None:
+        """Renders which workspace is missing.
+
+        Args:
+            workspace: Where the repository was expected.
+        """
+        super().__init__(
+            f"no directory at {workspace}; "
+            f"pass an existing repository, or run acc inside one"
+        )
+        self.workspace = workspace
+
+
 class ReportNotWritableError(CantCreateError):
     """The reports directory cannot be created, so nothing can be delivered."""
 

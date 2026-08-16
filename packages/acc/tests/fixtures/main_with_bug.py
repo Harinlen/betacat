@@ -8,10 +8,15 @@ import sys
 
 import acc.pipeline
 from acc.main import main
+from acc.options import Options
 
 
-async def buggy() -> bool:
-    """Stands in for the pipeline and violates an invariant."""
+async def buggy(options: Options) -> bool:
+    """Stands in for the pipeline and violates an invariant.
+
+    Args:
+        options: Ignored.
+    """
     raise RuntimeError("planted bug")
 
 

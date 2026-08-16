@@ -6,6 +6,22 @@ import pytest
 
 import acc.pipeline
 from acc.agent.base import AgentResult, BaseAgent
+from acc.options import Options
+
+
+def _options() -> Options:
+    """Builds the options the placeholder pipeline needs.
+
+    Returns:
+        A command line naming the current directory and the default agents.
+    """
+    return Options(
+        workspace=pathlib.Path.cwd(),
+        coding_agent="claude-code",
+        review_agent="claude-code",
+        coding_agent_executable=None,
+        review_agent_executable=None,
+    )
 
 
 class RiggedAgent(BaseAgent):
@@ -46,7 +62,11 @@ def _rig(monkeypatch: pytest.MonkeyPatch, result: AgentResult) -> None:
         monkeypatch: Used to replace the factory the pipeline calls.
         result: What the rigged agent will answer.
     """
-    monkeypatch.setattr(acc.pipeline, "Agent", lambda name: RiggedAgent(result))
+    monkeypatch.setattr(
+        acc.pipeline,
+        "Agent",
+        lambda name, executable=None: RiggedAgent(result),
+    )
 
 
 @pytest.mark.asyncio
@@ -63,7 +83,7 @@ async def test_main_passes_and_prints_output(
         monkeypatch,
         AgentResult(exit_code=0, output="BetaCat", diagnostics=""),
     )
-    assert await acc.pipeline.main() is True
+    assert await acc.pipeline.main(_options()) is True
     assert capsys.readouterr().out == "BetaCat\n"
 
 
@@ -81,7 +101,7 @@ async def test_main_reports_agent_giving_up_on_stderr(
         monkeypatch,
         AgentResult(exit_code=1, output="bad model", diagnostics=""),
     )
-    assert await acc.pipeline.main() is False
+    assert await acc.pipeline.main(_options()) is False
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "bad model" in captured.err

@@ -9,10 +9,15 @@ import sys
 
 import acc.pipeline
 from acc.main import main
+from acc.options import Options
 
 
-async def interrupted() -> bool:
-    """Stands in for the pipeline and acts as if the user pressed Ctrl-C."""
+async def interrupted(options: Options) -> bool:
+    """Stands in for the pipeline; acts as if the user pressed Ctrl-C.
+
+    Args:
+        options: Ignored.
+    """
     raise KeyboardInterrupt
 
 

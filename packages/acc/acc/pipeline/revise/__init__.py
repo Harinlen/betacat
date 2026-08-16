@@ -1,7 +1,6 @@
 """The revise stage: the review's findings are worked into the workspace."""
 
-from acc.agent.base import BaseAgent
-from acc.pipeline.step import BaseStep, Task
+from acc.pipeline.step import BaseStep, TaskContext
 
 
 class Revise(BaseStep):
@@ -15,21 +14,22 @@ class Revise(BaseStep):
     the implement stage's seat.
     """
 
-    def __init__(self, agent: BaseAgent, model: str | None = None) -> None:
-        """Takes what this stage runs on; the job itself arrives per call.
+    def __init__(self, model: str | None = None) -> None:
+        """Takes this stage's own settings; the compilation arrives per call.
 
         Args:
-            agent: The agent that will do the reworking.
             model: Which model to spend, or `None` for the agent's default.
         """
-        self._agent = agent
         self._model = model
 
-    async def __call__(self, task: Task) -> None:
-        """Closes the reported gaps in `task.workspace`, then reports.
+    async def __call__(self, context: TaskContext) -> None:
+        """Closes the reported gaps in the workspace, then reports.
+
+        Runs on `context.coding_agent`, the same agent the implement stage
+        used: closing a gap is writing code, not judging it.
 
         Args:
-            task: The job to work on.
+            context: What the compilation runs on.
 
         Raises:
             NotImplementedError: The stage is not written yet.

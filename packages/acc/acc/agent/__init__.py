@@ -13,20 +13,22 @@ _ADAPTERS: dict[str, type[BaseAgent]] = {
 }
 
 
-def Agent(name: str) -> BaseAgent:  # noqa: N802
+def Agent(name: str, executable: str | None = None) -> BaseAgent:  # noqa: N802
     """Builds the agent registered under `name`.
 
     Named like a class rather than a function (N802) because that is what it is
     to a caller: `Agent("claude-code")` is the only way an agent is ever
     constructed here, and which class backs a name may change.
 
-    Every adapter is built the same way — no arguments. Anything that varies
-    between agents varies per run, and is an argument to `run`; anything that
-    varies between machines, such as where a binary sits, is the environment's
-    business, not the caller's.
+    Every adapter is built the same way, so the two arguments here are the two
+    arguments for all of them: which agent, and where its binary sits. Anything
+    that varies between runs — prompt, repository, model — is an argument to
+    `run` instead.
 
     Args:
         name: Registry key of the agent, such as `"claude-code"`.
+        executable: Path to the binary, for machines where the agent sits off
+            PATH. `None` looks up the adapter's default name on PATH.
 
     Returns:
         A ready-to-use agent. Nothing has been started yet — work begins at the
@@ -34,6 +36,7 @@ def Agent(name: str) -> BaseAgent:  # noqa: N802
 
     Raises:
         UnknownAgentError: No agent is registered under `name`.
+        AgentNotInstalledError: The agent's binary was not found.
     """
     # Imported here, not at the top: the error type lives with the pipeline,
     # whose package imports this one to build agents. At call time both
@@ -42,4 +45,4 @@ def Agent(name: str) -> BaseAgent:  # noqa: N802
 
     if name not in _ADAPTERS:
         raise UnknownAgentError(name, _ADAPTERS)
-    return _ADAPTERS[name]()
+    return _ADAPTERS[name](executable)

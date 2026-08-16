@@ -16,7 +16,18 @@ import pytest
 import acc.pipeline
 from acc.errors import EXIT_FAILURE, EXIT_INTERNAL_ERROR, EXIT_SUCCESS
 from acc.main import main
+from acc.options import Options
 from acc.pipeline.errors import UnknownAgentError
+
+
+@pytest.fixture(autouse=True)
+def bare_command_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hides pytest's own argv from the parser main() runs.
+
+    Args:
+        monkeypatch: Replaces `sys.argv` for the duration of the test.
+    """
+    monkeypatch.setattr(sys, "argv", ["acc"])
 
 
 @pytest.fixture(autouse=True)
@@ -37,8 +48,11 @@ def _rig_conclusion(monkeypatch: pytest.MonkeyPatch, conclusion: bool) -> None:
         conclusion: What the rigged pipeline concludes.
     """
 
-    async def concluded() -> bool:
+    async def concluded(options: Options) -> bool:
         """Stands in for the pipeline.
+
+        Args:
+            options: Ignored.
 
         Returns:
             The rigged conclusion.
@@ -82,8 +96,12 @@ def test_acc_error_exits_with_its_class_code(
         capsys: Captures the diagnostic line.
     """
 
-    async def failing() -> bool:
-        """Stands in for a pipeline that cannot go on."""
+    async def failing(options: Options) -> bool:
+        """Stands in for a pipeline that cannot go on.
+
+        Args:
+            options: Ignored.
+        """
         raise UnknownAgentError("codex", ["claude-code"])
 
     monkeypatch.setattr(acc.pipeline, "main", failing)

@@ -12,7 +12,7 @@ import sys
 import traceback
 import types
 
-from acc import pipeline
+from acc import options, pipeline
 from acc.errors import EXIT_FAILURE, EXIT_INTERNAL_ERROR, EXIT_SUCCESS, AccError
 
 
@@ -52,7 +52,9 @@ def main() -> int:
     """
     sys.excepthook = _report_bug
     try:
-        passed = asyncio.run(pipeline.main())
+        # Inside the try: a bad command line is an anticipated failure like any
+        # other, and reports through the same channel.
+        passed = asyncio.run(pipeline.main(options.parse()))
     except AccError as error:
         print(f"acc: error: {error}", file=sys.stderr)
         return error.exit_code
