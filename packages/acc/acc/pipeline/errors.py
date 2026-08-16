@@ -1,29 +1,63 @@
-"""What the pipeline recognises as going wrong.
+"""What can go wrong while assembling a compilation.
 
-The agent layer reports a failed run as a value and raises nothing: an adapter
-cannot know whether a failure ends the work. The pipeline can, so turning that
-report into an exception — and naming it — belongs here.
+Note what is absent: an agent failing to finish its work is not an error at
+all. That is a result, reported by `run_prompt`'s return value and ultimately
+by `EXIT_FAILURE`; the pipeline decides in place whether to retry or to record
+the compilation as not passed.
 """
 
-from acc.errors import AccError
+import pathlib
+from collections.abc import Iterable
+
+from acc.errors import CantCreateError, ConfigError, NoInputError
 
 
-class AgentFailedError(AccError):
-    """An agent ran but could not finish the work it was given.
+class SpecificationMissingError(NoInputError):
+    """The plan is not at the path acc was given."""
 
-    Its own concern, not acc's: the model refused, ran out of turns, or the
-    task was impossible as stated. Retrying with a different prompt or model
-    can succeed, so this is kept apart from acc being unable to run at all.
-    """
-
-    def __init__(self, exit_code: int, details: str) -> None:
-        """Records how the agent gave up.
+    def __init__(self, specification: pathlib.Path) -> None:
+        """Renders which plan is missing and how to get one.
 
         Args:
-            exit_code: Status the agent exited with, always non-zero.
-            details: Whatever the agent said about it — the only record of why
-                it stopped.
+            specification: Where the plan was expected.
         """
-        super().__init__(f"agent exited with {exit_code}: {details}")
-        self.exit_code = exit_code
-        self.details = details
+        super().__init__(
+            f"no plan at {specification}; "
+            f"check the path, or write one with the compose-plan skill"
+        )
+        self.specification = specification
+
+
+class ReportNotWritableError(CantCreateError):
+    """The reports directory cannot be created, so nothing can be delivered."""
+
+    def __init__(self, reports: pathlib.Path, cause: OSError) -> None:
+        """Renders where delivery failed and why.
+
+        Args:
+            reports: The directory that could not be created.
+            cause: What the operating system said.
+        """
+        super().__init__(
+            f"cannot create the report directory {reports}: {cause}; "
+            f"free up the path, or point --reports somewhere writable"
+        )
+        self.reports = reports
+        self.cause = cause
+
+
+class UnknownAgentError(ConfigError):
+    """The configuration names an agent nobody registered."""
+
+    def __init__(self, name: str, known: Iterable[str]) -> None:
+        """Renders the unknown name together with the ones that exist.
+
+        Args:
+            name: The name that was asked for.
+            known: Every registered agent name.
+        """
+        super().__init__(
+            f"unknown agent {name!r}; "
+            f"known agents are {', '.join(sorted(known))}"
+        )
+        self.name = name

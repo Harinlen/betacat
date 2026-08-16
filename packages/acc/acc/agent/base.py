@@ -12,6 +12,8 @@ import pathlib
 import shutil
 from typing import ClassVar
 
+from acc.agent.errors import AgentNotInstalledError
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class AgentResult:
@@ -58,6 +60,26 @@ class BaseAgent(abc.ABC):
     DEFAULT_EXECUTABLE: ClassVar[str]
     """Name of the binary, looked up on PATH when it is a bare name."""
 
+    INSTALL_REMEDY: ClassVar[str]
+    """How to install this agent, shown when its binary is missing."""
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        """Rejects an adapter that leaves out a required class attribute.
+
+        Args:
+            kwargs: Passed through to the base implementation.
+
+        Raises:
+            TypeError: The subclass declares no `DEFAULT_EXECUTABLE` or no
+                `INSTALL_REMEDY`. Either omission would otherwise surface only
+                when an instance is first built, or when its binary first goes
+                missing — the worst possible moments.
+        """
+        super().__init_subclass__(**kwargs)
+        for required in ("DEFAULT_EXECUTABLE", "INSTALL_REMEDY"):
+            if not hasattr(cls, required):
+                raise TypeError(f"{cls.__name__} declares no {required}")
+
     def __init__(self, executable: str | None = None) -> None:
         """Locates the binary to spawn without starting it.
 
@@ -79,21 +101,21 @@ class BaseAgent(abc.ABC):
                 the factory never sets it.
 
         Raises:
-            FileNotFoundError: The given path is not an executable file, or
-                nothing named `DEFAULT_EXECUTABLE` is on PATH.
+            AgentNotInstalledError: The given path is not an executable file,
+                or nothing named `DEFAULT_EXECUTABLE` is on PATH.
         """
         if executable is None:
             found = shutil.which(self.DEFAULT_EXECUTABLE)
             if found is None:
-                raise FileNotFoundError(
-                    f"no {self.DEFAULT_EXECUTABLE!r} on PATH"
+                raise AgentNotInstalledError(
+                    self.DEFAULT_EXECUTABLE, self.INSTALL_REMEDY
                 )
             self._executable = pathlib.Path(found)
             return
 
         path = pathlib.Path(executable).expanduser().resolve()
         if not (path.is_file() and os.access(path, os.X_OK)):
-            raise FileNotFoundError(f"not an executable file: {path}")
+            raise AgentNotInstalledError(str(path), self.INSTALL_REMEDY)
         self._executable = path
 
     @abc.abstractmethod
@@ -121,6 +143,6 @@ class BaseAgent(abc.ABC):
             effect (logging, callbacks).
 
         Raises:
-            RuntimeError: The agent could not be started at all, so there is no
-                result to speak of.
+            AgentSpawnError: The agent could not be started at all, so there
+                is no result to speak of.
         """

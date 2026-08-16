@@ -33,13 +33,13 @@ def Agent(name: str) -> BaseAgent:  # noqa: N802
         first `run` call.
 
     Raises:
-        KeyError: No agent is registered under `name`.
+        UnknownAgentError: No agent is registered under `name`.
     """
-    try:
-        adapter = _ADAPTERS[name]
-    except KeyError:
-        known = ", ".join(sorted(_ADAPTERS))
-        raise KeyError(
-            f"unknown agent {name!r}; known agents: {known}"
-        ) from None
-    return adapter()
+    # Imported here, not at the top: the error type lives with the pipeline,
+    # whose package imports this one to build agents. At call time both
+    # packages are fully initialized and the cycle has no hold.
+    from acc.pipeline.errors import UnknownAgentError
+
+    if name not in _ADAPTERS:
+        raise UnknownAgentError(name, _ADAPTERS)
+    return _ADAPTERS[name]()

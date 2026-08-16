@@ -7,60 +7,60 @@ defined there two identities.
 """
 
 import asyncio
-import enum
+import signal
 import sys
 import traceback
+import types
 
 from acc import pipeline
-from acc.errors import AccError
-from acc.pipeline.errors import AgentFailedError
+from acc.errors import EXIT_FAILURE, EXIT_INTERNAL_ERROR, EXIT_SUCCESS, AccError
 
 
-class ExitCode(enum.IntEnum):
-    """What the process tells its caller.
+def _report_bug(
+    exception_type: type[BaseException],
+    exception: BaseException,
+    traceback_object: types.TracebackType | None,
+) -> None:
+    """Reports a bug in acc and exits with EXIT_INTERNAL_ERROR.
 
-    Split the way ruff splits it: a compilation that ran and reached a bad
-    conclusion is not the same as acc failing to run one. A script can retry
-    the first and must not retry the second.
+    Installed as `sys.excepthook`, the counterpart of LLVM's fatal error
+    handler: it reports what nothing caught, and it does not catch. The
+    `sys.exit` is load-bearing — the interpreter answers an uncaught exception
+    with 1, and 1 means the compilation ran and did not pass.
+
+    Args:
+        exception_type: Class of the exception that went uncaught.
+        exception: The exception itself.
+        traceback_object: Where it came from. The whole point of this hook.
     """
-
-    OK = 0
-    """The compilation finished."""
-
-    FAILED = 1
-    """It ran, but an agent could not finish the work."""
-
-    ERROR = 2
-    """acc itself could not proceed: no agent binary, bad setup, interrupted."""
+    traceback.print_exception(exception_type, exception, traceback_object)
+    print("acc: error: this is a bug in acc, please report it", file=sys.stderr)
+    sys.exit(EXIT_INTERNAL_ERROR)
 
 
-def main() -> ExitCode:
+def main() -> int:
     """Runs the compilation pipeline and reports how it went.
 
-    Returns a code rather than calling `sys.exit`, so the whole entry point
-    stays testable and nothing deep in the program can end the process.
-    Exceptions stop here too: a caller wants one line saying what broke, not
-    our call stack.
+    Translates the two kinds of endings into exit codes: the pipeline's
+    conclusion into EXIT_SUCCESS or EXIT_FAILURE, and a failure into the code
+    the error class carries. It neither classifies nor phrases anything — the
+    type decides the code, the error renders the message.
 
     Returns:
-        `OK` on success, `FAILED` if an agent gave up, `ERROR` if acc could
-        not run the compilation at all.
+        `EXIT_SUCCESS` or `EXIT_FAILURE` for a compilation that ran, or the
+        `exit_code` of the `AccError` that stopped it.
     """
+    sys.excepthook = _report_bug
     try:
-        asyncio.run(pipeline.main())
-    except AgentFailedError as error:
-        print(f"acc: {error}", file=sys.stderr)
-        return ExitCode.FAILED
-    except (AccError, OSError, ValueError) as error:
-        print(f"acc: {error}", file=sys.stderr)
-        return ExitCode.ERROR
+        passed = asyncio.run(pipeline.main())
+    except AccError as error:
+        print(f"acc: error: {error}", file=sys.stderr)
+        return error.exit_code
     except KeyboardInterrupt:
-        print("acc: interrupted", file=sys.stderr)
-        return ExitCode.ERROR
-    except Exception:
-        # Not a foreseen outcome, so the traceback is the point: someone has
-        # to fix acc. It still exits as ERROR, never as a failed compilation.
-        traceback.print_exc()
-        print("acc: internal error, see the traceback above", file=sys.stderr)
-        return ExitCode.ERROR
-    return ExitCode.OK
+        # As LLVM's SignalHandler does: restore the default disposition and
+        # send the signal again, so the process really dies of SIGINT. A
+        # returned code would tell the shell something else happened.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.raise_signal(signal.SIGINT)
+        raise  # Unreachable; the line above does not return.
+    return EXIT_SUCCESS if passed else EXIT_FAILURE

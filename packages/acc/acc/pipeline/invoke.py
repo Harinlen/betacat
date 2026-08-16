@@ -1,4 +1,4 @@
-"""The primitive every pipeline step is built from: run a prompt, get text.
+"""The primitive every pipeline step is built from: run a prompt, get a result.
 
 Each step of a compilation — planning, implementing, reviewing — differs only
 in the prompt it sends and what it does with the answer. Sending is the same
@@ -7,8 +7,7 @@ every time, so it lives here rather than in each step.
 
 import pathlib
 
-from acc.agent.base import BaseAgent
-from acc.pipeline.errors import AgentFailedError
+from acc.agent.base import AgentResult, BaseAgent
 
 
 async def run_prompt(
@@ -16,31 +15,21 @@ async def run_prompt(
     prompt: str,
     working_directory: pathlib.Path,
     model: str | None = None,
-) -> str:
-    """Runs one prompt on `agent` and insists it worked.
+) -> AgentResult:
+    """Runs one prompt on `agent` and reports how it went.
 
-    `BaseAgent.run` reports a failed run instead of raising, because an adapter
-    cannot know whether a failure is fatal. Here it is: a step that stopped
-    early has nothing to hand to the next one, so the pipeline stops.
+    A run that did not succeed is part of the result, not an exception:
+    whether to try again, to switch models, or to record the compilation as
+    not passed is the caller's decision, made where the context is.
 
     Args:
-        agent: The agent to spend on this step.
-        prompt: The instruction for the step, already fully rendered.
-        working_directory: Repository the step runs against.
+        agent: The agent to spend on this prompt.
+        prompt: The instruction to send, already fully rendered.
+        working_directory: Repository the agent runs against.
         model: Which model to use, or `None` for the agent's default.
 
     Returns:
-        The agent's final response text.
-
-    Raises:
-        AgentFailedError: The agent exited non-zero, carrying its exit code and
-            whatever it said, the only record of why it stopped.
+        Everything the run produced, including a non-zero exit code and
+        whatever the agent said about it.
     """
-    result = await agent.run(prompt, working_directory, model)
-    if not result.succeeded:
-        # Claude Code reports its errors on stdout and leaves stderr empty, so
-        # neither stream alone is a reliable account of the failure.
-        raise AgentFailedError(
-            result.exit_code, result.diagnostics or result.output
-        )
-    return result.output
+    return await agent.run(prompt, working_directory, model)
