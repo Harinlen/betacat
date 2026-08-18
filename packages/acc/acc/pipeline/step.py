@@ -31,9 +31,18 @@ class TaskContext:
     """
 
     workspace: pathlib.Path
-    """The repository being compiled, and the only path a step gets: the
-    specification it builds from and the reports it delivers all live in here,
-    at places the workspace's layout will fix."""
+    """Where this compilation keeps its own state: reports are delivered
+    into `reports/` and scratch work belongs in `tmp/`, both under here and
+    never anywhere else (docs/design/workspace.md)."""
+
+    plan: pathlib.Path
+    """The specification file being compiled, defaults and overrides already
+    resolved. Read-only: it is what is being compiled, and a step that
+    rewrites its own spec has moved the goalposts."""
+
+    src: pathlib.Path
+    """The working tree the specification is compiled into. The only place a
+    step may edit, and only the writing stages at that — review reads."""
 
     coding_agent: BaseAgent
     """The agent that writes code, used by the implement and revise stages."""
@@ -68,7 +77,8 @@ class BaseStep(abc.ABC):
 
         Args:
             context: What the compilation runs on. The step may edit
-                `context.workspace` and must deliver its report there.
+                `context.src` and must deliver its report under
+                `context.workspace`.
 
         Raises:
             RuntimeError: The stage could not be carried out. A stage that

@@ -23,13 +23,14 @@ class SpecificationMissingError(NoInputError):
         """
         super().__init__(
             f"no plan at {specification}; "
-            f"check the path, or write one with the compose-plan skill"
+            f"write one with the compose-plan skill, or point --plan at "
+            f"an existing plan"
         )
         self.specification = specification
 
 
 class WorkspaceMissingError(NoInputError):
-    """The repository to compile is not a directory acc can work in."""
+    """The workspace is not a directory acc can work in."""
 
     def __init__(self, workspace: pathlib.Path) -> None:
         """Renders which workspace is missing.
@@ -39,9 +40,25 @@ class WorkspaceMissingError(NoInputError):
         """
         super().__init__(
             f"no directory at {workspace}; "
-            f"pass an existing repository, or run acc inside one"
+            f"pass an existing workspace, or run acc inside one"
         )
         self.workspace = workspace
+
+
+class SourceMissingError(NoInputError):
+    """The working tree to compile into is not where acc was pointed."""
+
+    def __init__(self, src: pathlib.Path) -> None:
+        """Renders which source tree is missing and how to provide one.
+
+        Args:
+            src: Where the working tree was expected.
+        """
+        super().__init__(
+            f"no source tree at {src}; "
+            f"check out the project there, or point --src at it"
+        )
+        self.src = src
 
 
 class ReportNotWritableError(CantCreateError):

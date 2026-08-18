@@ -6,13 +6,12 @@ import pytest
 
 from acc.errors import UsageError
 from acc.options import DEFAULT_AGENT, parse
-from acc.pipeline.errors import WorkspaceMissingError
 
 
-def test_bare_command_line_compiles_the_current_directory(
+def test_bare_command_line_fills_everything_from_the_current_directory(
     monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
-    """With no arguments the workspace is the current directory.
+    """With no arguments the workspace is the cwd and nothing is overridden.
 
     Args:
         monkeypatch: Used to move into a known directory.
@@ -20,34 +19,62 @@ def test_bare_command_line_compiles_the_current_directory(
     """
     monkeypatch.chdir(tmp_path)
     options = parse([])
-    assert options.workspace == pathlib.Path.cwd()
+    assert options.workspace == tmp_path
+    assert options.plan is None
+    assert options.src is None
     assert options.coding_agent == DEFAULT_AGENT
     assert options.review_agent == DEFAULT_AGENT
     assert options.coding_agent_executable is None
     assert options.review_agent_executable is None
 
 
-def test_workspace_argument_is_resolved(tmp_path: pathlib.Path) -> None:
-    """A named workspace comes back absolute, so a later chdir cannot move it.
+def test_unoverridden_paths_stay_unresolved(tmp_path: pathlib.Path) -> None:
+    """Naming a workspace fills in no plan and no src.
+
+    The conventional places are not looked up here, but where the
+    compilation is assembled.
 
     Args:
-        tmp_path: The directory to name.
+        tmp_path: The workspace to name.
     """
-    assert parse([str(tmp_path)]).workspace == tmp_path.resolve()
+    options = parse([str(tmp_path)])
+    assert options.workspace == tmp_path.resolve()
+    assert options.plan is None
+    assert options.src is None
 
 
-def test_missing_workspace_is_reported_before_anything_runs(
-    tmp_path: pathlib.Path,
+def test_plan_and_src_override_the_layout(tmp_path: pathlib.Path) -> None:
+    """--plan and --src arrive as absolute paths, kept apart from defaults.
+
+    Args:
+        tmp_path: The workspace to name; the overrides point outside it.
+    """
+    options = parse(
+        [
+            str(tmp_path),
+            "--plan",
+            "/elsewhere/plan.md",
+            "--src",
+            "/elsewhere/checkout",
+        ]
+    )
+    assert options.plan == pathlib.Path("/elsewhere/plan.md")
+    assert options.src == pathlib.Path("/elsewhere/checkout")
+
+
+def test_paths_are_settled_against_the_parse_time_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
 ) -> None:
-    """A workspace that is not a directory stops the run.
+    """Relative arguments become absolute at parse time, not at first use.
 
     Args:
-        tmp_path: Parent of a path that does not exist.
+        monkeypatch: Used to parse from a known directory.
+        tmp_path: The directory the relative arguments are taken against.
     """
-    absent = tmp_path / "not-here"
-    with pytest.raises(WorkspaceMissingError) as caught:
-        parse([str(absent)])
-    assert str(absent) in str(caught.value)
+    monkeypatch.chdir(tmp_path)
+    options = parse(["work", "--plan", "the-plan.md"])
+    assert options.workspace == tmp_path / "work"
+    assert options.plan == tmp_path / "the-plan.md"
 
 
 def test_each_agent_is_named_and_located_separately(

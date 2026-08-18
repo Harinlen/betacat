@@ -4,6 +4,9 @@ Everything here answers one question: what did the caller ask for? Nothing is
 opened, spawned or built — parsing decides the shape of the run, and the layers
 below act on it. That split is what lets the pipeline be driven from a test
 without a command line at all.
+
+The workspace layout, and which of its paths the command line may override,
+is specified in docs/design/workspace.md.
 """
 
 import argparse
@@ -19,11 +22,26 @@ DEFAULT_AGENT = "claude-code"
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Options:
-    """What the caller asked for, already read but not yet acted on."""
+    """What the caller asked for, already read but not yet acted on.
+
+    Overrides are kept as overrides: an option the caller did not give is
+    `None` here, not a filled-in default, so the workspace's conventional
+    places are looked up exactly once — when the compilation is assembled.
+    Nothing has been checked against the filesystem yet either; that is
+    `build_context`'s first act.
+    """
 
     workspace: pathlib.Path
-    """The repository to compile. Absolute, so that later chdir cannot move
-    it out from under the run."""
+    """Where this compilation keeps its own state — reports, scratch — and
+    the conventional home of the plan and the source tree."""
+
+    plan: pathlib.Path | None
+    """Where `--plan` pointed, made absolute, or `None` for the workspace's
+    `plan/plan.md` — the way `make -f` overrides the Makefile."""
+
+    src: pathlib.Path | None
+    """Where `--src` pointed, made absolute, or `None` for the workspace's
+    `src` — the way `cmake -S` names the source directory."""
 
     coding_agent: str
     """Registry name of the agent that writes code."""
@@ -67,13 +85,25 @@ def _build_parser() -> _Parser:
     """
     parser = _Parser(
         prog="acc",
-        description="Compile a specification into code with an agent fleet.",
+        description="Compile a plan into code with an agent fleet.",
     )
     parser.add_argument(
         "workspace",
         nargs="?",
         default=None,
-        help="repository to compile; defaults to the current directory",
+        help="workspace to compile in; defaults to the current directory",
+    )
+    parser.add_argument(
+        "--plan",
+        default=None,
+        metavar="FILE",
+        help="plan to compile (default: <workspace>/plan/plan.md)",
+    )
+    parser.add_argument(
+        "--src",
+        default=None,
+        metavar="DIR",
+        help="working tree to edit (default: <workspace>/src)",
     )
     parser.add_argument(
         "--coding-agent",
@@ -103,6 +133,22 @@ def _build_parser() -> _Parser:
     return parser
 
 
+def _resolve(path: str) -> pathlib.Path:
+    """Reads a path the way a shell would.
+
+    `~` expanded, anything relative taken against the current directory —
+    settled at parse time, so a later chdir cannot move any path out from
+    under the run.
+
+    Args:
+        path: The path as the caller wrote it.
+
+    Returns:
+        The absolute form.
+    """
+    return pathlib.Path(path).expanduser().resolve()
+
+
 def parse(argv: list[str] | None = None) -> Options:
     """Reads a command line.
 
@@ -110,28 +156,21 @@ def parse(argv: list[str] | None = None) -> Options:
         argv: Arguments without the program name. `None` reads `sys.argv`.
 
     Returns:
-        What the caller asked for.
+        What the caller asked for: absolute paths where the caller gave one,
+        `None` where the workspace's convention is to apply.
 
     Raises:
         UsageError: The command line does not parse.
-        WorkspaceMissingError: The named workspace is not a directory.
     """
-    # Imported here, not at the top: the error belongs to the pipeline, whose
-    # package reaches this module's defaults. By call time both are imported.
-    from acc.pipeline.errors import WorkspaceMissingError
-
     arguments = _build_parser().parse_args(argv)
-    workspace = (
-        pathlib.Path.cwd()
-        if arguments.workspace is None
-        else pathlib.Path(arguments.workspace).expanduser().resolve()
-    )
-    # Checked here rather than at first use: a mistyped path should stop the
-    # run before an agent is spawned against the wrong repository.
-    if not workspace.is_dir():
-        raise WorkspaceMissingError(workspace)
     return Options(
-        workspace=workspace,
+        workspace=(
+            pathlib.Path.cwd()
+            if arguments.workspace is None
+            else _resolve(arguments.workspace)
+        ),
+        plan=None if arguments.plan is None else _resolve(arguments.plan),
+        src=None if arguments.src is None else _resolve(arguments.src),
         coding_agent=arguments.coding_agent,
         review_agent=arguments.review_agent,
         coding_agent_executable=arguments.coding_agent_executable,
